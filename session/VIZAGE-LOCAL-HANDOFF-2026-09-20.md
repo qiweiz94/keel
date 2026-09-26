@@ -1,6 +1,7 @@
 # Vizage Local v0.1 — Session Handoff
 
-Date: 2026-09-20
+Original date: 2026-09-20
+Last verified: 2026-09-26
 
 Purpose: allow a new Codex session to continue the Vizage Local appliance and Harness work without reconstructing the previous discussion.
 
@@ -61,11 +62,11 @@ The release branch `codex/vizage-local-v01` was pushed and merged into `master`.
 
 Canonical checkout: `/Users/nanoclaw/code/finetune-platform`
 
-Related managed worktree: `/Users/nanoclaw/.codex/worktrees/6afa/finetune-platform`
+The previously referenced managed worktree at `/Users/nanoclaw/.codex/worktrees/6afa/finetune-platform` no longer exists. Use the canonical checkout for inspection, but preserve its current dirty state.
 
 Backend remote: `https://github.com/qiweiz94/finetune-platform.git`
 
-The managed worktree is currently detached at `77dfdbc` and contains many tracked modifications and untracked files from earlier platform work. It has not been committed, pushed, or merged in this handoff. Do not commit the entire worktree wholesale.
+The canonical checkout is on `feat/agent-design-from-lessons` at `77dfdbc` and contains many tracked modifications and untracked files from earlier platform work. It has not been committed, pushed, or merged in this handoff. Do not commit the entire worktree wholesale.
 
 The backend owner remains responsible for the versioned `/api/appliance/v1` contract, authentication, documents, extraction/retrieval, model readiness, workflow jobs, outputs, review state, receipts, and durable records.
 
@@ -137,6 +138,16 @@ For the appliance:
 - The latest full Node regression was blocked by host `ENOSPC` before the disk cleanup. It must be rerun now that capacity has been restored.
 - Synthetic browser or mocked download behavior is not proof of a real saved file. Latest-build saved-file proof remains open.
 
+Latest regression checkpoint on 2026-09-26, after disk recovery:
+
+- Appliance `npm run build`: passed.
+- Appliance `npm test`: 27 files, 315 tests passed.
+- Harness `npm run build`: passed.
+- Harness `npm test`: 6 files, 93 tests passed.
+- Disk: approximately 1.0 TiB available, 42% used.
+
+This closes the prior host-capacity regression blocker, but it does not close the provider, backend, Spark, or saved-file acceptance gates.
+
 Do not describe the release as fully accepted until the open gates below pass.
 
 ## Disk incident and resolution
@@ -162,16 +173,17 @@ Do not delete additional temporary data without identifying the exact paths and 
 
 1. Agree and freeze the backend `/api/appliance/v1` contract and file ownership with the backend task.
 2. Scope the backend changes into a dedicated branch/commit. Do not include unrelated inherited modifications from the detached worktree.
-3. Rerun the complete latest appliance Node regression after disk recovery.
-4. Finish immutable editable-summary revision handling and acceptance binding.
-5. Produce latest-build real saved-file proof for Q&A/receipt exports.
-6. Complete the Harness real Codex fixture journey with a compatible CLI.
-7. Complete live Claude fixture acceptance after authentication is available.
-8. Define and test Harness Guard binding across provider, project, session, run, approval request, revision, operation digest, expiry, and one-use semantics.
-9. Run real-model, offline, cancellation, backup-restore, and Spark 5 acceptance.
-10. Verify authenticated local HTTPS, private backend services, ARM64-compatible packaging, and external-egress restrictions.
-11. Run the 30 labeled appliance acceptance scenarios: 10 Q&A, 10 summaries, and 10 follow-through cases.
-12. Perform an independent review and final integrated regression before calling the release complete.
+3. Rerun the complete latest appliance Node regression after disk recovery. **Completed 2026-09-26: 27 files and 315 tests passed.**
+4. Rerun the complete latest Harness regression after disk recovery. **Completed 2026-09-26: 6 files and 93 tests passed.**
+5. Finish immutable editable-summary revision handling and acceptance binding.
+6. Produce latest-build real saved-file proof for Q&A/receipt exports.
+7. Complete the Harness real Codex fixture journey with a compatible CLI.
+8. Complete live Claude fixture acceptance after authentication is available.
+9. Define and test Harness Guard binding across provider, project, session, run, approval request, revision, operation digest, expiry, and one-use semantics.
+10. Run real-model, offline, cancellation, backup-restore, and Spark 5 acceptance.
+11. Verify authenticated local HTTPS, private backend services, ARM64-compatible packaging, and external-egress restrictions.
+12. Run the 30 labeled appliance acceptance scenarios: 10 Q&A, 10 summaries, and 10 follow-through cases.
+13. Perform an independent review and final integrated regression before calling the release complete.
 
 ## Safety and non-goals
 
@@ -188,11 +200,12 @@ Do not delete additional temporary data without identifying the exact paths and 
 
 1. Read this document and `/Users/nanoclaw/Documents/GitHub/vizage/harness/ACCEPTANCE.md`.
 2. Verify `git -C /Users/nanoclaw/Documents/GitHub/vizage status --short --branch` and confirm `master == origin/master`.
-3. Rerun the latest appliance tests now that disk capacity is healthy; record exact commands and full unfiltered output.
-4. Inspect the backend diff and establish an explicit allowlist of files for a separate backend branch.
-5. Freeze the API contract before further frontend/backend divergence.
-6. Repair the first release-blocking defect, run focused tests, obtain Terra review, integrate, and checkpoint.
-7. Continue with the open gates in dependency order, keeping unknown and unavailable states visible.
+3. ~~Rerun the latest appliance tests now that disk capacity is healthy; record exact commands and full unfiltered output.~~ **Done 2026-09-26: build passed; 315/315 tests passed.**
+4. ~~Rerun the latest Harness tests after disk recovery.~~ **Done 2026-09-26: build passed; 93/93 tests passed.**
+5. Inspect the backend diff and establish an explicit allowlist of files for a separate backend branch.
+6. Freeze the API contract before further frontend/backend divergence.
+7. Repair the first release-blocking defect, run focused tests, obtain Terra review, integrate, and checkpoint.
+8. Continue with the open gates in dependency order, keeping unknown and unavailable states visible.
 
 ## Copy-paste continuation prompt
 
