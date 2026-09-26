@@ -37,6 +37,64 @@ The frontend packages are green after disk recovery:
 - `vizage/appliance`: build passed; 27 files and 315 tests passed.
 - `vizage/harness`: build passed; 6 files and 93 tests passed.
 
+## Contract conformance findings
+
+The v1 contract is not ready to freeze yet. These mismatches were verified
+against the current backend source and tests on 2026-09-26.
+
+### Destructive document deletion bypasses Guard
+
+`ftp/serve/console/appliance_v1.py` currently advertises `document_delete`
+enabled whenever the route is installed, and `delete_document` calls
+`execute_source_deletion` directly. That handler does not call
+`appliance_v1_guard_authorizer`, persist a pre-execution Guard intent, or
+write a durable `document_delete` receipt. The request's `dry_run` flag does
+not provide a Guard authorization for the destructive path. Current tests
+explicitly expect the capability to be enabled and invoke the endpoint
+without a Guard decision.
+
+This violates the release rule that authorization and required durable
+recording precede guarded execution. The backend owner was notified. Required
+proof includes: capability stays unavailable without verified Guard; denial
+does not mutate; failure to record intent does not mutate; successful delete
+has a durable receipt bound to the operation; and dry-run behavior is
+explicitly tested.
+
+### Contract route truth summary contradicts its endpoint inventory
+
+The opening section of `docs/appliance-v1-contract.md` says all routes outside
+the session/model, selected workflow/review, and export set are proposed.
+Later sections mark libraries, document inventory, preview, import, and delete
+as implemented. Those cannot both be the authoritative route status. Update
+the truth summary to match the route inventory and tested state before
+freezing the contract.
+
+### Common error envelope is not implemented
+
+The contract specifies errors containing `detail`, stable `code`,
+`request_id`, and optional `issues`. The console's JSON
+`HTTPException` handler currently returns only `{detail}`; v1 tests assert
+that shape. Validation errors also need an explicit v1 policy. Either
+implement the documented structured envelope for v1 and update the client and
+tests, or revise the contract and clients together to use the actual stable
+error contract. Preserve existing non-v1 console compatibility.
+
+### Q&A is the only executable workflow
+
+The frontend's closed workflow type includes summary and follow-up intents,
+but the backend accepts those request shapes only for validation and returns
+`503` because only `document_qa` has an execution worker. The current contract
+does say Phase 2 is Q&A-only, so this is not a wire mismatch if those
+capabilities remain disabled; it is still an open product acceptance gate.
+
+## Contract decision needed before integration
+
+The backend owner has been asked to return a coordinated checkpoint covering
+the deletion Guard/receipt path, the route truth summary, and the v1 error
+shape. Keep the frontend clients strict and do not silently weaken their
+validators to mask backend differences. Align the Python contract, route
+behavior, and TypeScript validators/tests in one reviewed integration step.
+
 ## Appliance candidate file groups
 
 These groups appear to belong to the Vizage Local backend integration, but
