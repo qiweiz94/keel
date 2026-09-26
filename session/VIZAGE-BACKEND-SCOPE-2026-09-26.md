@@ -60,6 +60,26 @@ does not mutate; failure to record intent does not mutate; successful delete
 has a durable receipt bound to the operation; and dry-run behavior is
 explicitly tested.
 
+The supporting implementation needs more than a route-level check:
+
+- `GuardAuthorizationRequest.action` currently permits only `workflow_run` and
+  `output_review`.
+- The loopback Guard request adapter currently adds workflow metadata only for
+  `workflow_run`; its request schema and the Keel policy contract need an
+  explicit `document_delete` operation mapping.
+- `workflow_execution_intents` requires a workflow ID and is unique per
+  workflow. Output review has its own immutable intent table. Document delete
+  needs a durable pre-action intent path with immutable identity and
+  operation digest; decide whether that is a dedicated table or a carefully
+  generalized operation-intent table.
+- `execution_receipts` accepts the `document_delete` action, but its public
+  shape still requires `workflow_id`. The delete API returns `deletion_id`.
+  Define the binding and retrieval semantics rather than overloading the field
+  implicitly.
+- `source_deletion_audit` records deletion work, but it does not contain the
+  verified Guard envelope and is not a substitute for a Guard-bound intent
+  and terminal receipt.
+
 ### Contract route truth summary contradicts its endpoint inventory
 
 The opening section of `docs/appliance-v1-contract.md` says all routes outside
