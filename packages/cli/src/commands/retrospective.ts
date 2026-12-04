@@ -347,7 +347,10 @@ export function analyzeSession(entries: TraceEntry[]): SessionMetrics | null {
       const window = before.slice(secondRepeatAt + 1, secondRepeatAt + 6)
       const anchorFam = famOf(commandOf(before[secondRepeatAt]))
       perCluster.push(
-        window.some(isResearch) || window.some((w) => famOf(commandOf(w)) !== anchorFam),
+        window.some(isResearch) || window.some((w) => {
+          const family = famOf(commandOf(w))
+          return anchorFam !== '' && family !== '' && family !== anchorFam
+        }),
       )
     }
     if (perCluster.length > 0) pivotedAfterStuck = perCluster.every(Boolean)

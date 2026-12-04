@@ -89,6 +89,34 @@ describe('retrospective metrics', () => {
     expect(m!.attempts_to_success).toBeNull()
   })
 
+  it('does not treat a file edit as a command-family change', () => {
+    const s = 'stuck-with-edit'
+    const entries = [
+      before(s, 'Bash', 'npm test', { rule_id: 'r1', action: 'warn' }),
+      before(s, 'Bash', 'npm test', { rule_id: 'r1', action: 'warn' }),
+      write(s, '/tmp/proj-a/src/a.ts'),
+      before(s, 'Bash', 'npm test', { rule_id: 'r1', action: 'deny' }),
+    ]
+
+    const metrics = analyzeSession(entries)
+    expect(metrics!.stuck_loops).toBe(1)
+    expect(metrics!.pivoted_after_stuck).toBe(false)
+  })
+
+  it('recognizes a real command-family change after a stuck loop', () => {
+    const s = 'stuck-with-pivot'
+    const entries = [
+      before(s, 'Bash', 'npm test', { rule_id: 'r1', action: 'warn' }),
+      before(s, 'Bash', 'npm test', { rule_id: 'r1', action: 'warn' }),
+      before(s, 'Bash', 'git status'),
+      before(s, 'Bash', 'npm test', { rule_id: 'r1', action: 'deny' }),
+    ]
+
+    const metrics = analyzeSession(entries)
+    expect(metrics!.stuck_loops).toBe(1)
+    expect(metrics!.pivoted_after_stuck).toBe(true)
+  })
+
   it('counts churn cycles on the same file', () => {
     const s = 'churn-1'
     const entries = [
