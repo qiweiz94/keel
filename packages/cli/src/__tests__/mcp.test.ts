@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { execSync, spawn, ChildProcess } from 'node:child_process'
-import { mkdirSync, writeFileSync, readFileSync, existsSync, mkdtempSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, existsSync, mkdtempSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,7 +37,7 @@ function killAndWait(child: ChildProcess): Promise<void> {
 
 let home: string
 let project: string
-let previousHome: string | undefined
+let child: ChildProcess | undefined
 
 const RULES = `version: 1
 level: balanced
@@ -54,8 +54,8 @@ beforeEach(() => {
   project = mkdtempSync(join(tmpdir(), 'keel-test-'))
   mkdirSync(join(project, '.keel'), { recursive: true })
   writeFileSync(join(project, '.keel', 'rules.yaml'), RULES, 'utf-8')
-  previousHome = process.env.HOME
-  process.env.HOME = home
+  vi.stubEnv('HOME', home)
+  vi.stubEnv('KEEL_HOME', home)
 })
 
 // `keel serve`/`keel gateway` auto-spawn a DETACHED daemon on first use and
@@ -107,10 +107,28 @@ async function stopDaemonIfRunning(): Promise<void> {
   }
 }
 
+// Windows can terminate the gateway without running its SIGTERM handler.
+// Give the fake upstream its own stop signal and wait for it to release
+// the project directory. The test only probes this PID; it never signals it.
+async function stopUpstreamFixture() {
+  const pidFile = join(home, 'upstream.pid')
+  if (!existsSync(pidFile)) return
+  const pid = Number(readFileSync(pidFile, 'utf8'))
+  unlinkSync(pidFile)
+  await vi.waitFor(() => {
+    expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }))
+  }, { timeout: 5000 })
+}
+
 afterEach(async () => {
-  await stopDaemonIfRunning()
-  if (previousHome === undefined) delete process.env.HOME
-  else process.env.HOME = previousHome
+  try {
+    if (child) await killAndWait(child)
+    await stopUpstreamFixture()
+  } finally {
+    await stopDaemonIfRunning()
+    child = undefined
+    vi.unstubAllEnvs()
+  }
   // rmSafe's own default retry budget (500ms) hit EBUSY even after
   // stopDaemonIfRunning() confirms the daemon's PID is gone; a first
   // widening to 3000ms (30 x 100ms) STILL wasn't enough on a real
@@ -124,12 +142,6 @@ afterEach(async () => {
   // since no other caller has shown this gap.
   rmSafe(home, { maxRetries: 100, retryDelay: 150 })
   rmSafe(project, { maxRetries: 100, retryDelay: 150 })
-})
-
-// Redundant with the per-test stop above in the normal case; kept as a
-// final safety net in case a test crashed before its own afterEach ran.
-afterAll(async () => {
-  await stopDaemonIfRunning()
 })
 
 /** Speak newline-delimited JSON-RPC over a child's stdio. */
@@ -164,7 +176,7 @@ function rpcClient(child: ChildProcess, messages: Array<Record<string, unknown>>
 
 describe('keel serve (MCP stdio, thin client of the daemon)', () => {
   it('handshakes, lists tools, and enforces with shared escalation state', async () => {
-    const child = spawn(process.execPath, [CLI, 'serve'], { cwd: project, env: { ...process.env, HOME: home } })
+    child = spawn(process.execPath, [CLI, 'serve'], { cwd: project, env: { ...process.env, HOME: home } })
     const responses = await rpcClient(child, [
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } } },
       { jsonrpc: '2.0', id: 2, method: 'tools/list' },
@@ -185,7 +197,6 @@ describe('keel serve (MCP stdio, thin client of the daemon)', () => {
     expect(first).toMatch(/VERDICT: warn/)
     const second = (responses[3].result as { content: Array<{ text: string }> }).content[0].text
     expect(second).toMatch(/VERDICT: deny/)
-    await killAndWait(child)
   }, 20000)
 })
 
@@ -195,6 +206,9 @@ describe('keel gateway (enforcement proxy on the daemon contract)', () => {
     const upstreamScript = join(home, 'upstream.cjs')
     writeFileSync(upstreamScript, `const readline = require('node:readline')
 const fs = require('node:fs')
+const pidFile = ${JSON.stringify(join(home, 'upstream.pid'))}
+fs.writeFileSync(pidFile, String(process.pid))
+setInterval(() => { if (!fs.existsSync(pidFile)) process.exit(0) }, 50).unref()
 const rl = readline.createInterface({ input: process.stdin })
 rl.on('line', (line) => {
   const msg = JSON.parse(line)
@@ -209,7 +223,7 @@ rl.on('line', (line) => {
 })
 `, 'utf-8')
 
-    const child = spawn(process.execPath, [CLI, 'gateway', '--command', `node ${upstreamScript}`], {
+    child = spawn(process.execPath, [CLI, 'gateway', '--command', `node ${upstreamScript}`], {
       cwd: project,
       env: { ...process.env, HOME: home },
     })
@@ -241,7 +255,6 @@ rl.on('line', (line) => {
     const log = existsSync(upstreamLog) ? readFileSync(upstreamLog, 'utf-8') : ''
     expect((log.match(/tools\/call:danger/g) || [])).toHaveLength(1)
     expect(log).toContain('tools/call:echo')
-    await killAndWait(child)
   }, 20000)
 })
 
