@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { join, parse, resolve, sep } from 'node:path'
 import { analyzeSession, buildReport, loadTraceEntries, computePromotionReport, collectObserveRuleIds } from '../commands/retrospective.js'
 
 /**
@@ -502,6 +503,42 @@ describe('computePromotionReport', () => {
     expect(report[0].total_evaluations).toBe(999)     // NOT 6000 — otherProject excluded
     expect(report[0].would_block_count).toBe(0)        // the deny happened in otherProject
     expect(report[0].scoped).toBe(true)
+  })
+
+  it('counts the project and its descendants using native path boundaries', () => {
+    const project = resolve('example-project')
+    const directories = [
+      project, join(project, 'src'), join(project, '..fixtures'),
+      project + '-archive', project + sep + '..' + sep + 'other', 'src', undefined,
+    ]
+    const traces = directories.map(cwd => before('scope', 'Bash', 'ls', { cwd }))
+    const rules = [{ id: 'local', scoped: true }, { id: 'global', scoped: false }]
+    for (const projectDir of [project, project + sep]) {
+      const [local, global] = computePromotionReport(traces, rules, THRESHOLD, projectDir)
+      expect(local.total_evaluations).toBe(3)
+      expect(global.total_evaluations).toBe(traces.length)
+    }
+  })
+
+  it('counts subdirectory traffic when the project is a filesystem root', () => {
+    const project = parse(process.cwd()).root
+    const trace = before('root', 'Bash', 'ls', {
+      cwd: join(project, 'src'), rule_id: 'local', observed_action: 'deny',
+    })
+    const [row] = computePromotionReport([trace], [{ id: 'local', scoped: true }], THRESHOLD, project)
+    expect(row.total_evaluations).toBe(1)
+    expect(row.would_block_count).toBe(1)
+  })
+
+  it.runIf(process.platform === 'win32')('respects Windows drive and share boundaries', () => {
+    for (const [project, child, other] of [
+      ['C:/Repo', 'c:/repo/Src', 'D:/Repo/Src'],
+      ['//server/share', '//SERVER/share/Src', '//server/another/Src'],
+    ]) {
+      const traces = [child, other].map(cwd => before('windows', 'Bash', 'ls', { cwd }))
+      const [row] = computePromotionReport(traces, [{ id: 'local', scoped: true }], THRESHOLD, project)
+      expect(row.total_evaluations).toBe(1)
+    }
   })
 
   it('does not scope an unscoped (global/user) rule\'s denominator — it genuinely applies everywhere', () => {
