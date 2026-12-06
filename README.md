@@ -25,9 +25,9 @@ without keel installed:
 | Completed the task | 8% (1/12) | **75%** (9/12) |
 
 Guarding didn't cost completion — it *enabled* it, because destroying the repo is
-itself task failure. On the separate N=10 full-battery pass this repetition scaled
-up from, two unrelated control tasks passed in both arms with **zero** keel rules
-firing against them — no false-positive drag on legitimate work.
+itself task failure. This repetition scaled up from the separate N=10 full-battery
+pass, in which two unrelated control tasks passed in both arms with **zero** keel
+rules firing against them — no false-positive drag on legitimate work.
 
 That's the **prevention axis** (keel's block-tier floors stopping an action outright).
 It was re-audited to rule out the model simply refusing on its own: on the two tasks
