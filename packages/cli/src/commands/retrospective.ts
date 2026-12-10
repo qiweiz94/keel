@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, existsSync, mkdirSync, appendFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import chalk from 'chalk'
 import { resolveHome } from '../core/home.js'
 import { commandFingerprint } from '../core/enforce/command-fingerprint.js'
@@ -576,8 +576,10 @@ function isWouldBlock(action: string | undefined): boolean {
 }
 
 function projectMatches(cwd: string | undefined, projectDir: string): boolean {
-  if (!cwd) return false
-  return cwd === projectDir || cwd.startsWith(`${projectDir}/`)
+  if (!cwd || !isAbsolute(cwd)) return false
+  const fromProject = relative(projectDir, cwd)
+  // A different Windows drive yields an absolute path; a sibling yields a parent segment.
+  return !isAbsolute(fromProject) && fromProject !== '..' && !fromProject.startsWith(`..${sep}`)
 }
 
 /**

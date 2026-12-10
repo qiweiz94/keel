@@ -182,9 +182,8 @@ describe('keel report — promotion candidates actually render', () => {
     // realpath'd: spawnSync's child resolves getcwd() through macOS's
     // /var -> /private/var symlink, so process.cwd() inside the CLI would
     // not string-match an un-resolved tmpdir() path embedded in the trace
-    // fixture's `cwd` field — and computePromotionReport's project-scoping
-    // (projectMatches) is a plain string comparison, so that mismatch
-    // silently zeroes the scoped denominator instead of erroring.
+    // fixture's `cwd` field. Historical trace directories are compared
+    // lexically because they need not exist when the report runs.
     const project = realpathSync(mkdtempSync(join(tmpdir(), 'keel-report-promo-proj-')))
     try {
       // A loose threshold (1 per 2 evaluations) keeps minEvaluations low
@@ -220,7 +219,7 @@ describe('keel report — promotion candidates actually render', () => {
         t += 1000
         lines.push(JSON.stringify({
           t, agent: 'opencode-plugin', session_id: 's1', tool: 'Bash', args: { command: 'x' },
-          rule_id: null, action: 'allow', hook: 'tool.execute.before', cwd: project,
+          rule_id: null, action: 'allow', hook: 'tool.execute.before', cwd: join(project, 'src'),
           observed_matches: [{ rule_id: 'observe-candidate', observed_action: 'warn' }],
         }))
       }
@@ -246,7 +245,7 @@ describe('keel report — promotion candidates actually render', () => {
       })
       const payload = JSON.parse(json.stdout)
       expect(payload.promotion).toContainEqual(
-        expect.objectContaining({ rule_id: 'observe-candidate', recommendation: 'eligible' }),
+        expect.objectContaining({ rule_id: 'observe-candidate', total_evaluations: 3, recommendation: 'eligible' }),
       )
     } finally {
       rmSafe(home)
